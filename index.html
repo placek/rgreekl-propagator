@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RGreekL Ligature Mapper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gentium+Plus:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* The RGreekL font that ships beside this page. Its glyphs sit at Latin code points,
+   so font-display:block hides the text while loading instead of flashing Latin letters. */
+@font-face{
+  font-family:"RGreekLBundled";
+  src:url("rgreek.ttf") format("truetype");
+  font-display:block;
+}
+/* Layout: one working band (input | preview) over an options strip and a collapsible ligature catalogue. */
+:root{
+  --paper:#f3f4f7;
+  --card:#ffffff;
+  --ink:#1a2233;
+  --muted:#5b6578;
+  --line:#d6dae3;
+  --accent:#2d4f8a;
+  --accent-ink:#ffffff;
+  --lig:#fff0c2;
+  --lig-ink:#6b4a00;
+  --warn:#8a3b12;
+  --font-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --font-greek:"Gentium Plus","Cardo","Palatino Linotype",serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10141d;--card:#181d29;--ink:#e6e9f1;--muted:#98a1b5;--line:#2c3446;
+    --accent:#8fb0ee;--accent-ink:#0e1522;--lig:#4a3b10;--lig-ink:#ffe39a;--warn:#f0a77c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10141d;--card:#181d29;--ink:#e6e9f1;--muted:#98a1b5;--line:#2c3446;
+  --accent:#8fb0ee;--accent-ink:#0e1522;--lig:#4a3b10;--lig-ink:#ffe39a;--warn:#f0a77c;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.5 var(--font-ui);padding:20px 16px 48px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:22px;margin:0;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:13px;margin:0 0 10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+p{margin:0}
+.sub{color:var(--muted);max-width:70ch;margin-top:4px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.band{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media (min-width:920px){.band{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+label{font-weight:500}
+textarea,select,input[type=text]{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+textarea{resize:vertical;min-height:170px;line-height:1.5}
+#inText{font-family:var(--font-greek);font-size:19px}
+#outText{font-family:var(--font-mono);font-size:13px;min-height:110px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:500}
+button.small{padding:3px 8px;font-size:13px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.row.tight{gap:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg label{padding:6px 12px;cursor:pointer;font-weight:400;border-right:1px solid var(--line);user-select:none}
+.seg label:last-child{border-right:0}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg input:checked+span{font-weight:600}
+.seg label:has(input:checked){background:var(--accent);color:var(--accent-ink)}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.fontbar{display:grid;gap:10px;grid-template-columns:1fr}
+@media (min-width:820px){.fontbar{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+.drop{border:1.5px dashed var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.status{font-size:13px;color:var(--muted)}
+.status b{color:var(--ink);font-weight:600}
+.status.ok b{color:#1d7a46}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .status.ok b{color:#6fd39a}}
+.field{display:flex;flex-direction:column;gap:5px}
+.field small{color:var(--muted);font-size:12.5px}
+.reading{font-family:var(--font-greek);font-size:20px;line-height:1.6;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);min-height:48px;white-space:pre-wrap;overflow-wrap:anywhere}
+.preview{--sz:44px;font-family:"RGreekLUser","RGreekLBundled","RGreekl2","RGreekL",serif;font-size:var(--sz);line-height:1.55;padding:14px 16px;border:1px solid var(--line);border-radius:8px;background:var(--paper);min-height:120px;white-space:pre-wrap;overflow-wrap:anywhere;font-feature-settings:"liga" 0}
+.preview .tok{border-radius:3px;cursor:pointer}
+.preview .tok:hover{outline:1px solid var(--accent);outline-offset:0}
+.preview .tok.ov{box-shadow:inset 0 -3px 0 var(--accent)}
+.preview .lig{background:var(--lig);color:var(--lig-ink)}
+.preview.nohl .lig{background:none;color:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;gap:6px;align-items:baseline;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px;background:var(--paper);cursor:pointer}
+.chip:hover{border-color:var(--warn)}
+.chip .g{font-family:"RGreekLUser","RGreekLBundled","RGreekl2","RGreekL",serif;font-size:18px;line-height:1}
+.chip .k{font-family:var(--font-mono);font-size:12px}
+.chip .n{color:var(--muted);font-size:12px}
+.warn{color:var(--warn);font-size:13.5px}
+.note{color:var(--muted);font-size:13px}
+.opts{display:grid;gap:16px 24px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.cats{display:flex;flex-direction:column;gap:6px}
+.cats label{font-weight:400;display:flex;gap:8px;align-items:flex-start}
+.cats label span small{display:block;color:var(--muted);font-size:12.5px}
+details>summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"Show";font-weight:400;color:var(--accent);font-size:13px}
+details[open]>summary::after{content:"Hide"}
+.catbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.catbar input[type=text]{max-width:240px}
+.catbar select{max-width:200px;width:auto}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:560px;overflow-y:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{position:sticky;top:0;background:var(--card);font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);z-index:1}
+td.key{font-family:var(--font-mono);font-size:13px;white-space:nowrap}
+td.gr{font-family:var(--font-greek);font-size:18px;white-space:nowrap}
+td.cat{color:var(--muted);font-size:12.5px;white-space:nowrap}
+td.cnt{font-variant-numeric:tabular-nums;color:var(--muted)}
+.vars{display:flex;gap:6px;flex-wrap:wrap}
+.vbtn{display:inline-flex;flex-direction:column;align-items:center;min-width:46px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);line-height:1.1}
+.vbtn .g{font-family:"RGreekLUser","RGreekLBundled","RGreekl2","RGreekL",serif;font-size:26px;line-height:1.25}
+.vbtn small{font-family:var(--font-mono);font-size:10.5px;color:var(--muted)}
+.vbtn[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.vbtn.risky small{color:var(--warn)}
+tr.off td{opacity:.55}
+.pop{position:absolute;z-index:50;width:min(360px,calc(100vw - 24px));max-height:min(62vh,520px);overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.28);padding:12px;font:14px/1.45 var(--font-ui);display:flex;flex-direction:column;gap:10px}
+.pop h3{margin:0;font-size:13px;font-weight:600;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.pop h3 .gr{font-family:var(--font-greek);font-size:20px;font-weight:400}
+.pop .grp{display:flex;flex-direction:column;gap:5px}
+.pop .grp>span{font-size:12px;color:var(--muted)}
+.pop .grp>span code{font-family:var(--font-mono);color:var(--ink)}
+.pop .vbtn .g{font-size:30px}
+.pop .foot2{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-top:1px solid var(--line);padding-top:10px;font-size:13px}
+.pop .foot2 label{font-weight:400;display:flex;gap:6px;align-items:center}
+.foot{font-size:12.5px;color:var(--muted);max-width:90ch}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:no-preference){button{transition:border-color .12s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>RGreekL Ligature Mapper</h1>
+  <p class="sub">Paste Greek text. The page converts it to the key sequence RGreekL expects, swaps in the sixteenth-century ligature glyphs from the font's chart, and shows the result so you can copy it into any project.</p>
+</header>
+
+<section class="panel" aria-labelledby="fontH">
+  <h2 id="fontH">Font</h2>
+  <div class="fontbar">
+    <div class="drop" id="drop">
+      <div class="field" style="gap:2px">
+        <span id="fontStatus" class="status">Checking rgreek.ttf…</span>
+        <small class="note">This page uses rgreek.ttf from its own folder. Drop another RGreekL file here (.ttf, .otf, .woff, .woff2) to use that instead; it stays in this browser.</small>
+      </div>
+      <div class="row tight">
+        <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" class="sr">
+        <button type="button" class="primary" id="fontPick">Choose font file</button>
+        <button type="button" id="fontForget" hidden>Use rgreek.ttf again</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="famName">Installed font name</label>
+      <input type="text" id="famName" value="RGreekl2" spellcheck="false" autocomplete="off">
+      <small>Used in the HTML snippet and as a fallback if the font is installed on this device.</small>
+    </div>
+  </div>
+</section>
+
+<div class="band">
+  <section class="panel" aria-labelledby="inH">
+    <h2 id="inH">Input</h2>
+    <div class="row" style="margin-bottom:10px">
+      <div class="seg" role="radiogroup" aria-label="Input type">
+        <label><input type="radio" name="mode" value="unicode"><span>Greek (Unicode)</span></label>
+        <label><input type="radio" name="mode" value="beta"><span>Beta code</span></label>
+      </div>
+      <button type="button" class="small" id="btnNA28" hidden>Whole of John</button>
+      <button type="button" class="small" id="btnExample">Short example</button>
+      <button type="button" class="small" id="btnClear">Clear</button>
+    </div>
+    <label for="inText" class="sr">Greek text</label>
+    <textarea id="inText" spellcheck="false" lang="grc"></textarea>
+    <p class="note" id="inNote" style="margin-top:8px"></p>
+  </section>
+
+  <section class="panel" aria-labelledby="outH">
+    <h2 id="outH">Preview</h2>
+    <div class="row" style="margin-bottom:10px">
+      <label for="size" class="note" style="font-weight:400">Size</label>
+      <input type="range" id="size" min="22" max="96" step="2" value="44" style="width:150px">
+      <label class="row tight" style="font-weight:400"><input type="checkbox" id="hl" checked> Highlight ligatures</label>
+    </div>
+    <div class="preview" id="preview" aria-live="polite"></div>
+    <p class="note" style="margin-top:8px">Select a letter or ligature in the preview to choose plain letters or another glyph.</p>
+    <p class="warn" id="fontWarn" style="margin-top:8px" hidden>No font is loaded, so the preview shows plain keys. Keep rgreek.ttf in the same folder as this page. Browsers block fonts on file:// pages, so open the folder over http (for example <code>python3 -m http.server</code>) or load the font file above.</p>
+    <div style="margin-top:12px" class="field">
+      <span class="note">Reads as</span>
+      <div class="reading" id="reading" lang="grc"></div>
+    </div>
+  </section>
+</div>
+
+<section class="panel" aria-labelledby="copyH">
+  <h2 id="copyH">Copy</h2>
+  <label for="outText" class="sr">Encoded text</label>
+  <textarea id="outText" readonly spellcheck="false"></textarea>
+  <div class="row" style="margin-top:10px">
+    <button type="button" class="primary" id="copyText">Copy text</button>
+    <button type="button" id="copyHtml">Copy as HTML</button>
+    <span class="status" id="copyMsg" role="status"></span>
+  </div>
+  <p class="note" style="margin-top:10px">Use the copied text with the RGreekL font. Ligatures are ordinary characters from the font's Latin ranges, so the font must be applied wherever you paste.</p>
+  <div style="margin-top:14px" class="field">
+    <span class="note" id="usedLabel">Ligatures used</span>
+    <div class="chips" id="used"></div>
+  </div>
+  <p class="warn" id="warnBox" style="margin-top:10px" hidden></p>
+</section>
+
+<section class="panel" aria-labelledby="optH">
+  <h2 id="optH">How ligatures are chosen</h2>
+  <div class="opts">
+    <div class="field">
+      <span style="font-weight:500">Amount</span>
+      <div class="seg" role="radiogroup" aria-label="Ligature amount">
+        <label><input type="radio" name="preset" value="sparing"><span>Sparing</span></label>
+        <label><input type="radio" name="preset" value="moderate"><span>Moderate</span></label>
+        <label><input type="radio" name="preset" value="full"><span>Full</span></label>
+      </div>
+      <small>The chart advises using ligatures sparingly. Sparing keeps whole-word forms only.</small>
+    </div>
+    <div class="cats">
+      <span style="font-weight:500">Kinds</span>
+      <label><input type="checkbox" data-cat="word"><span>Whole words<small>kai, tou=, ou)k, th\n, e)sti and similar</small></span></label>
+      <label><input type="checkbox" data-cat="affix"><span>Beginnings and endings<small>a)po, peri, sun, e)pi, -on, -oj, -ouj</small></span></label>
+      <label><input type="checkbox" data-cat="letters"><span>Letter groups<small>st, sp, ll, gg, ai, ei, tai and other digraphs</small></span></label>
+      <label><input type="checkbox" data-cat="variants"><span>Single-letter variants<small>Alternate shapes for one letter. Off by default.</small></span></label>
+    </div>
+    <div class="field">
+      <label for="circ">Circumflex form</label>
+      <select id="circ">
+        <option value="C">Hat ( = )</option>
+        <option value="T">Tilde ( ~ )</option>
+      </select>
+      <label class="row tight" style="font-weight:400"><input type="checkbox" id="otherCirc"> Allow ligatures drawn with the other form</label>
+    </div>
+    <div class="field">
+      <label for="prefSet">Preferred ligature set</label>
+      <select id="prefSet">
+        <option value="A">Latin Extended-A (256-383)</option>
+        <option value="B">Latin Extended-B (384-591)</option>
+      </select>
+      <small>Where both sets draw the same key, the chart says they are equivalent. Pick per ligature in the catalogue.</small>
+      <label class="row tight" style="font-weight:400"><input type="checkbox" id="randVar"> Vary the drawing at random</label>
+      <div class="row tight">
+        <button type="button" class="small" id="shuffle" title="A different arrangement. Pinned glyphs and U+00AD are left out.">Shuffle</button>
+        <span class="note" id="randNote"></span>
+      </div>
+      <small>53 of the 299 keys have more than one drawing. Varying them spreads the alternatives instead of always taking the preferred set. The same text always comes out the same way; Shuffle gives a different arrangement.</small>
+    </div>
+    <div class="field">
+      <label for="subMode">Iota subscript</label>
+      <select id="subMode">
+        <option value="pre">Combined glyphs: # $ % for ᾳ ῃ ῳ</option>
+        <option value="sep">Separate mark: |</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="comp">Breathing with accent</label>
+      <select id="comp">
+        <option value="circ">Combined marks with circumflex only</option>
+        <option value="all">Combined marks for every pair</option>
+        <option value="off">Two separate marks</option>
+      </select>
+      <div class="row tight">
+        <select id="compSet" aria-label="Combined mark set" style="width:auto">
+          <option value="a">Marks 192-197</option>
+          <option value="b">Marks 208-213</option>
+        </select>
+        <label class="row tight" style="font-weight:400"><input type="checkbox" id="narrowI"> Narrow breathing on ι</label>
+      </div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <button type="button" class="small" id="resetOv">Reset per-ligature choices</button>
+    <span class="note" id="ovNote"></span>
+  </div>
+</section>
+
+<section class="panel">
+  <details id="catalogue">
+    <summary><span>Ligature catalogue <span class="note" id="catCount" style="font-weight:400"></span></span></summary>
+    <div class="catbar">
+      <label for="catQ" class="sr">Search keys</label>
+      <input type="text" id="catQ" placeholder="Search a key, e.g. kai or e)pi" autocomplete="off" spellcheck="false">
+      <label for="catCat" class="sr">Kind</label>
+      <select id="catCat">
+        <option value="">All kinds</option>
+        <option value="word">Whole words</option>
+        <option value="affix">Beginnings and endings</option>
+        <option value="letters">Letter groups</option>
+        <option value="variants">Single-letter variants</option>
+      </select>
+      <label class="row tight" style="font-weight:400"><input type="checkbox" id="catUsed"> Only those in my text</label>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Use</th><th>Key</th><th>Reads</th><th>Kind</th><th>Glyph</th><th>In text</th></tr></thead>
+        <tbody id="catBody"></tbody>
+      </table>
+    </div>
+    <p class="note" style="margin-top:8px">Choose the glyph to use when a key has several drawings. U+00AD is a soft hyphen in most software and may disappear when pasted, so it ranks last.</p>
+  </details>
+</section>
+
+<p class="foot">Keys and code points come from the RGreekL chart (Latin Supplement, Extended-A and Extended-B). Plain letters use the font's Beta-code layout: j is final sigma, q theta, c xi, x chi, y psi, ) smooth, ( rough, / acute, \ grave, = or ~ circumflex, + diaeresis. Capitals carry their marks after the letter.</p>
+</div>
+
+<script>
+/*ENGINE*/
+const ENTRIES = [[161,"a","S"],[162,"a)po","S"],[163,"b","S"],[165,"ga\\r","S"],[166,"gg","S"],[168,"gen","S"],[169,"d","S"],[170,"de\\","S"],[171,"dia","S"],[172,"e","S"],[173,"ei","S"],[174,"ei","S"],[175,"ek","S"],[176,"en","S"],[177,"ec","S"],[178,"e)pi","S"],[179,"eu","S"],[184,"h","S"],[185,"hn","S"],[186,"kai","S"],[187,"kata\\","S"],[188,"ll","S"],[189,"mai","S"],[190,"men","S"],[191,"meta\\","S"],[198,"th\\n","S"],[199,"to\\n","S"],[200,"to","S"],[201,"th\\j","S"],[202,"tw=n","S"],[203,"tou=","S"],[204,"tou\\j","S"],[205,"tai~j","S"],[216,"on","S"],[217,"oj","S"],[218,"ou)k","S"],[219,"ou)=n","S"],[220,"...ouj","S"],[221,"p","S"],[222,"para","S"],[223,"per...","S"],[224,"peri","S"],[225,"pro","S"],[226,"r","S"],[227,"ra","S"],[228,"ri","S"],[229,"ro","S"],[230,"rw","S"],[231,"s","S"],[232,"s","S"],[233,"sa","S"],[234,"sai","S"],[235,"sk","S"],[236,"sq","S"],[237,"sqai","S"],[238,"so","S"],[239,"ss","S"],[240,"st","S"],[241,"stai","S"],[242,"sun","S"],[243,"sx","S"],[244,"sw","S"],[245,"t","S"],[246,"ta","S"],[247,"tai","S"],[248,"tai","S"],[249,"tai","S"],[250,"tau","S"],[251,"tou","S"],[252,"u=","S"],[253,"u","S"],[254,"u(p","S"],[255,"w=","S"],[256,"ai","A"],[257,"ai","A"],[258,"a)l","A"],[259,"a)ll","A"],[260,"an","A"],[261,"ap","A"],[262,"ar","A"],[263,"ar","A"],[264,"ar","A"],[265,"aj","A"],[266,"au","A"],[267,"ga","A"],[268,"ge","A"],[269,"gei","A"],[270,"geu","A"],[271,"gi","A"],[272,"gn","A"],[273,"go","A"],[274,"gr","A"],[275,"gu","A"],[276,"da","A"],[277,"de","A"],[278,"dei","A"],[279,"deu","A"],[280,"di","A"],[281,"dio","A"],[282,"du","A"],[283,"dun","A"],[284,"e)peu","A"],[285,"er","A"],[286,"e)sti","A"],[287,"qa","A"],[288,"qe","A"],[289,"qei","A"],[290,"qh","A"],[291,"qi","A"],[292,"qn","A"],[293,"qo","A"],[294,"qr","A"],[295,"qu","A"],[296,"in","A"],[297,"ka","A"],[298,"ko","A"],[299,"ma","A"],[300,"mhn","A"],[301,"mi","A"],[302,"mn","A"],[303,"mu","A"],[304,"mui","A"],[305,"pa","A"],[306,"pe","A"],[307,"pei","A"],[308,"phn","A"],[309,"pi","A"],[310,"pl","A"],[311,"pn","A"],[312,"po","A"],[313,"pp","A"],[314,"pr","A"],[315,"pt","A"],[316,"pu","A"],[317,"pw","A"],[318,"sa","A"],[319,"se","A"],[320,"sh","A"],[321,"si","A"],[322,"su","A"],[323,"sp","A"],[324,"spa","A"],[325,"spai","A"],[326,"span","A"],[327,"spo","A"],[328,"spw","A"],[329,"ssa","A"],[330,"ssan","A"],[331,"ssw","A"],[332,"sta","A"],[333,"ste","A"],[334,"stei","A"],[335,"sth","A"],[336,"sti","A"],[337,"sto","A"],[340,"stu","A"],[341,"stw","A"],[342,"sxa","A"],[343,"sxei","A"],[344,"sxhn","A"],[345,"sxo","A"],[346,"sxr","A"],[347,"sxun","A"],[348,"sxw","A"],[349,"ta","A"],[350,"te","A"],[351,"tei","A"],[354,"th","A"],[355,"thn","A"],[356,"ti","A"],[357,"ti","A"],[358,"to","A"],[359,"tr","A"],[360,"tt","A"],[361,"tu","A"],[362,"ui","A"],[363,"un","A"],[364,"uj","A"],[365,"xa","A"],[366,"xan","A"],[367,"xh","A"],[368,"xhn","A"],[369,"xi","A"],[370,"xr","A"],[371,"xw","A"],[372,"yan","A"],[373,"yei","A"],[374,"yi","A"],[375,"yu","A"],[384,"a","B"],[385,"a","B"],[386,"aqi","B"],[387,"al","B"],[388,"all","B"],[389,"an","B"],[390,"anti","B"],[391,"ac","B"],[392,"aorist","B"],[393,"ara","B"],[394,"a)uto","B"],[395,"au)tou=","B"],[396,"au)tw=","B"],[397,"b","B"],[398,"b","B"],[399,"g","B"],[400,"g","B"],[403,"gai","B"],[404,"gar","B"],[405,"gar","B"],[406,"gar","B"],[407,"gg","B"],[408,"gg","B"],[409,"gi/netai","B"],[410,"gk","B"],[411,"gl","B"],[412,"go","B"],[413,"gra/fetai","B"],[414,"gw","B"],[415,"dec","B"],[416,"dec","B"],[417,"dh","B"],[418,"dia","B"],[419,"dio","B"],[420,"do","B"],[421,"dr","B"],[422,"duadi","B"],[423,"e","B"],[424,"e","B"],[425,"e","B"],[426,"e)gw","B"],[427,"ei","B"],[428,"ei=","B"],[429,"ei","B"],[430,"ei=)nai","B"],[431,"ei=)nai","B"],[432,"ei=)nai","B"],[433,"ei)si/","B"],[434,"el","B"],[435,"ell","B"],[436,"en","B"],[437,"e)peidh\\","B"],[438,"e)pi","B"],[439,"e)pi\\","B"],[440,"epi","B"],[441,"er","B"],[442,"e)sti","B"],[443,"e)sti","B"],[444,"et","B"],[445,"eto","B"],[446,"eu","B"],[447,"v","B"],[448,"h","B"],[449,"h","B"],[450,"q","B"],[451,"ql","B"],[452,"qro","B"],[453,"qrw","B"],[454,"in","B"],[455,"k","B"],[456,"k","B"],[457,"kai\\","B"],[458,"kan","B"],[459,"kefa/laion","B"],[460,"ki","B"],[461,"kwn","B"],[462,"kn","B"],[463,"kr","B"],[464,"l","B"],[465,"la","B"],[466,"lo","B"],[467,"lo","B"],[468,"m","B"],[469,"ma/twn","B"],[470,"meq","B"],[471,"me\\n","B"],[472,"men","B"],[473,"men...","B"],[474,"mh","B"],[475,"mes...","B"],[476,"meta\\","B"],[477,"mo","B"],[478,"mw","B"],[479,"mw=n","B"],[480,"n","B"],[481,"n","B"],[482,"nik...","B"],[483,"c","B"],[484,"oi","B"],[485,"oi(on","B"],[486,"on","B"],[487,"on","B"],[488,"o(ti","B"],[489,"ou)=de","B"],[490,"ou)=ka","B"],[491,"ouj","B"],[492,"ou(=toj","B"],[493,"pai","B"],[494,"par","B"],[495,"par","B"],[496,"para","B"],[497,"parakei/menoj","B"],[498,"per","B"],[499,"peri\\","B"],[500,"peri","B"],[501,"plhqunti...","B"],[502,"po","B"],[503,"pro","B"],[504,"proj","B"],[505,"or","B"],[506,"san","B"],[507,"sau=ta","B"],[508,"sb","B"],[509,"sei","B"],[510,"sei","B"],[511,"shn","B"],[512,"sqai","B"],[513,"si","B"],[514,"ska","B"],[515,"skh","B"],[516,"sko","B"],[517,"sm","B"],[518,"so","B"],[519,"sou","B"],[520,"ssh","B"],[521,"st","B"],[522,"st","B"],[523,"sth","B"],[524,"sf","B"],[525,"sxe","B"],[526,"sxh","B"],[527,"sxh","B"],[528,"sxi","B"],[529,"sxn","B"],[530,"sxu","B"],[531,"sw","B"],[532,"sw=n","B"],[533,"taj","B"],[534,"tau=qa","B"],[535,"tau=ta","B"],[536,"thn","B"],[537,"thj","B"],[538,"ter","B"],[539,"...tik...","B"],[540,"to","B"],[541,"to","B"],[542,"ton","B"],[543,"tro","B"],[544,"tou=","B"],[545,"tr","B"],[546,"tw","B"],[547,"tw|=","B"],[548,"tw=n","B"],[549,"u/","B"],[550,"un","B"],[551,"un","B"],[552,"u(persuntelik...","B"],[553,"usi","B"],[554,"f","B"],[555,"fi","B"],[556,"fo","B"],[557,"fr","B"],[558,"xai","B"],[559,"xari","B"],[560,"xh","B"],[561,"xq","B"],[562,"ye","B"],[563,"yh","B"],[564,"yw","B"],[565,"w","B"],[566,"wj","B"]];
+
+const L2B = {'α':'a','β':'b','γ':'g','δ':'d','ε':'e','ζ':'z','η':'h','θ':'q','ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'c','ο':'o','π':'p','ρ':'r','σ':'s','ς':'j','τ':'t','υ':'u','φ':'f','χ':'x','ψ':'y','ω':'w','ϲ':'s'};
+const B2L = {};
+const G2B = {};
+for (const g in L2B){
+  G2B[g] = L2B[g];
+  if (g !== 'ς' && g !== 'ϲ') G2B[g.toUpperCase()] = L2B[g].toUpperCase();
+}
+for (const g of 'αβγδεζηθικλμνξοπρστυφχψω') B2L[L2B[g]] = g;
+B2L.j = 'ς';
+for (const b of Object.keys(B2L)) if (b !== 'j') B2L[b.toUpperCase()] = B2L[b].toUpperCase();
+const MARKU = {'\u0313':')','\u0314':'(','\u0301':'/','\u0300':'\\','\u0308':'+','\u0345':'|'};
+const U_OF = {')':'\u0313','(':'\u0314','/':'\u0301','\\':'\u0300','C':'\u0342','T':'\u0342','+':'\u0308','|':'\u0345'};
+const isL = c => !!c && /^[A-Za-z]$/.test(c.b);
+
+function parseBeta(str){
+  const out = []; let last = null;
+  for (const ch of str){
+    if (/[A-Za-z]/.test(ch)) { last = {b:ch, m:new Set()}; out.push(last); }
+    else if (ch === '#' || ch === '$' || ch === '%') { last = {b:ch==='#'?'a':ch==='$'?'h':'w', m:new Set(['|'])}; out.push(last); }
+    else if (last && ')(/\\=~+|'.includes(ch)) { last.m.add(ch === '=' ? 'C' : ch === '~' ? 'T' : ch); }
+    else { out.push({b:ch, m:new Set()}); last = null; }
+  }
+  return out;
+}
+
+function parseUnicode(str, circ){
+  const out = []; let last = null; let dropped = 0;
+  const finals = new Set();
+  for (const ch of str.normalize('NFD')){
+    if (G2B[ch] !== undefined) { last = {b:G2B[ch], m:new Set()}; if (ch === 'σ') last.fromSigma = true; out.push(last); continue; }
+    if (MARKU[ch]) { if (last) last.m.add(MARKU[ch]); continue; }
+    if (ch === '\u0342' || ch === '\u0303') { if (last) last.m.add(circ); continue; }
+    if (ch === '\u0304' || ch === '\u0306') { dropped++; continue; }
+    let c = ch;
+    if (c === '\u2019' || c === '\u02BC' || c === '\u1FBD' || c === '\u1FBF') c = "'";
+    else if (c === '\u00B7' || c === '\u0387') c = ':';
+    out.push({b:c, m:new Set()}); last = null;
+  }
+  for (let i = 0; i < out.length; i++) if (out[i].fromSigma && !isL(out[i+1])) out[i].b = 'j';
+  return {clusters: out, dropped};
+}
+
+function betaToUnicode(clusters){
+  let s = '';
+  for (let i = 0; i < clusters.length; i++){
+    const c = clusters[i];
+    if (!isL(c)) { s += c.b; continue; }
+    let b = c.b;
+    let g = B2L[b] || b;
+    if (b === 's' && !isL(clusters[i+1])) g = 'ς';
+    s += g;
+    for (const k of ['+', ')', '(', '/', '\\', 'C', 'T', '|']) if (c.m.has(k)) s += U_OF[k];
+  }
+  return s.normalize('NFC');
+}
+
+/* ---- ligature table ---- */
+const WORD = new Set(['kai','kai\\','tou=','tw=n','th\\n','to\\n','th\\j','tou\\j','tai~j','ou)k','ou)=n','ou)=de','ou)=ka','o(/ti','e)sti','ei)si/','e)gw','au)tou=','au)tw=','tau=ta','tau=qa','sau=ta','ou(=toj','ei=)nai','kefa/laion','gi/netai','gra/fetai','ma/twn','e)peidh\\','me\\n','de\\','ga\\r','gar','kata\\','meta\\','peri\\','e)pi\\','tw|=','mw=n','sw=n','proj','ton','thn','thj','taj','parakei/menoj','oi(on','duadi','aorist']);
+const PREFIX = new Set(['a)po','dia','para','peri','pro','sun','e)pi','epi','anti','a)uto','e)peu','meq','par','per','u(p']);
+const SUFFIX_EXTRA = new Set(['on']);
+
+function keyInfo(key){
+  let k = key, pre = false, suf = false;
+  if (k.startsWith('...')) { suf = true; k = k.slice(3); }
+  if (k.endsWith('...')) { pre = true; k = k.slice(0, -3); }
+  const clusters = parseBeta(k);
+  const norm = clusters.map(c => c.b + [...c.m].sort().join('')).join('|');
+  let cat, start = false, end = false;
+  if (suf && pre) { cat = 'affix'; }
+  else if (pre) { cat = 'affix'; start = true; }
+  else if (suf) { cat = 'affix'; end = true; }
+  else if (WORD.has(key)) { cat = 'word'; start = true; end = true; }
+  else if (clusters.length === 1) { cat = 'variants'; }
+  else if (PREFIX.has(key)) { cat = 'affix'; start = true; }
+  else if (key.endsWith('j') || SUFFIX_EXTRA.has(key)) { cat = 'affix'; end = true; }
+  else { cat = 'letters'; }
+  return {key, clusters, start, end, cat, norm};
+}
+
+const KEYS = new Map();
+for (const [code, key, set] of ENTRIES){
+  if (!KEYS.has(key)) KEYS.set(key, {info: keyInfo(key), list: []});
+  KEYS.get(key).list.push({code, set});
+}
+const CATS = ['word','affix','letters','variants'];
+const PRESETS = {sparing:{word:1,affix:0,letters:0,variants:0}, moderate:{word:1,affix:1,letters:0,variants:0}, full:{word:1,affix:1,letters:1,variants:0}};
+
+/* A variant choice has to be a pure function of (seed, key, position): the preview
+   re-encodes on every keystroke and every option change, so drawing from Math.random()
+   would reshuffle the page under you and leave Copy text disagreeing with what you saw.
+   FNV-1a plus an avalanche step gives a well-spread 32-bit hash to index with. */
+function hash32(str){
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  h ^= h >>> 15; h = Math.imul(h, 2246822507) >>> 0;
+  h ^= h >>> 13; h = Math.imul(h, 3266489909) >>> 0;
+  return (h ^ (h >>> 16)) >>> 0;
+}
+function pickVariant(lig, i, S){
+  if (!S.rand || !lig.variants) return lig.code;
+  return lig.variants[hash32(S.seed + '|' + lig.key + '|' + i) % lig.variants.length];
+}
+function rankOf(e, S){
+  let r = e.set === S.prefSet ? 0 : (e.set === 'S' ? 1 : 2);
+  if (e.code === 173) r += 10;
+  return r * 1000 + e.code;
+}
+function chosenFor(key, S){
+  const v = KEYS.get(key);
+  const forced = S.pick[key];
+  const hit = forced && v.list.find(e => e.code === forced);
+  return hit || v.list.slice().sort((a,b) => rankOf(a,S) - rankOf(b,S))[0];
+}
+function keyEnabled(key, S){
+  const cat = KEYS.get(key).info.cat;
+  if (S.off[key]) return false;
+  if (S.on[key]) return true;
+  return !!S.cats[cat];
+}
+function buildLigs(S){
+  const by = new Map();
+  for (const [key, v] of KEYS){
+    if (!keyEnabled(key, S)) continue;
+    const ch = chosenFor(key, S);
+    const info = v.info;
+    const lig = {key, code: ch.code, set: ch.set, clusters: info.clusters, start: info.start, end: info.end, spec: info.clusters.reduce((n,c) => n + c.m.size, 0)};
+    /* Pool for randomising: every code point that draws this exact key, minus U+00AD,
+       which is a soft hyphen and goes missing wherever the text is pasted. A key pinned
+       in the catalogue is a deliberate choice, so it keeps its glyph. */
+    if (!S.pick[key]){
+      const pool = v.list.filter(e => e.code !== 173).map(e => e.code);
+      if (pool.length > 1) lig.variants = pool;
+    }
+    const f = info.clusters[0].b;
+    if (!by.has(f)) by.set(f, []);
+    by.get(f).push(lig);
+  }
+  return by;
+}
+
+const nm = (set, other) => { if (!other) return set; const o = new Set(); for (const x of set) o.add(x === 'T' ? 'C' : x); return o; };
+function markEq(a, b, loose){
+  a = nm(a, loose); b = nm(b, loose);
+  if (a.size !== b.size) return false;
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
+}
+function markSub(key, text, loose){
+  key = nm(key, loose); text = nm(text, loose);
+  for (const x of key) if (!text.has(x)) return false;
+  return true;
+}
+function tryLig(lig, cl, i, S){
+  const n = lig.clusters.length;
+  if (i + n > cl.length) return null;
+  if (lig.start && i > 0 && isL(cl[i-1])) return null;
+  for (let k = 0; k < n; k++){
+    const kc = lig.clusters[k], tc = cl[i+k];
+    if (kc.b !== tc.b) return null;
+    if (k < n - 1) { if (!markEq(kc.m, tc.m, S.otherCirc)) return null; }
+    else if (!markSub(kc.m, tc.m, S.otherCirc)) return null;
+  }
+  const last = cl[i+n-1];
+  if (lig.end && i + n < cl.length && isL(cl[i+n])) return null;
+  const keyLast = lig.clusters[n-1].m;
+  const extra = new Set();
+  const kn = nm(keyLast, S.otherCirc);
+  for (const x of last.m) if (!kn.has(S.otherCirc && x === 'T' ? 'C' : x)) extra.add(x);
+  return {n, extra};
+}
+
+function emitMarks(m, baseLetter, S){
+  let s = '';
+  if (m.has('+')) s += '+';
+  const br = m.has(')') ? ')' : m.has('(') ? '(' : '';
+  const ac = m.has('/') ? '/' : m.has('\\') ? '\\' : m.has('C') ? 'C' : m.has('T') ? 'T' : '';
+  const circ = ac === 'C' || ac === 'T';
+  const acCh = ac === 'C' ? '=' : ac === 'T' ? '~' : ac;
+  if (br && ac && (S.comp === 'all' || (S.comp === 'circ' && circ))){
+    const idx = {'(/':0,'(\\':1,'(C':2,')/':3,')\\':4,')C':5};
+    s += String.fromCharCode((S.compSet === 'b' ? 208 : 192) + idx[br + (circ ? 'C' : ac)]);
+  } else if (br && !ac && S.narrowI && baseLetter === 'i') {
+    s += String.fromCharCode(br === '(' ? 206 : 207);
+  } else s += br + acCh;
+  return s;
+}
+function emitCluster(c, S){
+  const m = new Set(c.m); let base = c.b; let sep = false;
+  if (m.has('|')) {
+    m.delete('|');
+    const pre = {a:'#', h:'$', w:'%'}[base];
+    if (S.sub === 'pre' && pre) base = pre; else sep = true;
+  }
+  return base + (sep ? '|' : '') + emitMarks(m, c.b, S);
+}
+
+function sigAt(cl, i){ return cl.slice(i, i + 4).map(c => c.b + [...c.m].sort().join('')).join('|'); }
+function encode(clusters, S){
+  const ligs = buildLigs(S);
+  const loose = Object.assign({}, S, {otherCirc: true});
+  const tokens = []; const used = new Map();
+  let i = 0;
+  while (i < clusters.length){
+    const c = clusters[i];
+    const fo = S.occ && S.occ[i] && S.occ[i].sig === sigAt(clusters, i) ? S.occ[i] : null;
+    if (fo && fo.plain){
+      const n = Math.max(1, Math.min(fo.plain, clusters.length - i));
+      let s = '';
+      for (let k = 0; k < n; k++) s += isL(clusters[i+k]) ? emitCluster(clusters[i+k], S) : clusters[i+k].b;
+      tokens.push({s, idx:i, n, forced:true});
+      i += n; continue;
+    }
+    let best = null;
+    if (fo && fo.key && KEYS.has(fo.key)){
+      const v = KEYS.get(fo.key), info = v.info;
+      const ent = v.list.find(e => e.code === fo.code);
+      const pseudo = {key: fo.key, code: fo.code, set: ent ? ent.set : 'S', clusters: info.clusters, start: info.start, end: info.end, spec: 0};
+      const r = ent && isL(c) ? tryLig(pseudo, clusters, i, loose) : null;
+      if (r) best = {lig: pseudo, r, score: [99, 0], forced: true};
+    }
+    if (!best && isL(c)) {
+      const cand = ligs.get(c.b);
+      if (cand) for (const lig of cand){
+        const r = tryLig(lig, clusters, i, S);
+        if (!r) continue;
+        const score = [lig.clusters.length, lig.spec];
+        if (!best || score[0] > best.score[0] || (score[0] === best.score[0] && score[1] > best.score[1])) best = {lig, r, score};
+      }
+    }
+    if (best) {
+      const {lig, r} = best;
+      const lastB = clusters[i + r.n - 1].b;
+      const code = pickVariant(lig, i, S);
+      const s = String.fromCharCode(code) + emitMarks(r.extra, lastB, S);
+      tokens.push({s, lig, code, idx:i, n:r.n, forced:!!best.forced});
+      const u = used.get(lig.key) || {lig, n:0, codes:new Set()}; u.n++; u.codes.add(code); used.set(lig.key, u);
+      i += r.n;
+    } else if (isL(c)) {
+      tokens.push({s: emitCluster(c, S), idx:i, n:1, forced:false});
+      i++;
+    } else { tokens.push({s: c.b}); i++; }
+  }
+  return {tokens, text: tokens.map(t => t.s).join(''), used};
+}
+/*END ENGINE*/
+
+if (typeof module !== 'undefined') { module.exports = {parseBeta, parseUnicode, betaToUnicode, encode, sigAt, tryLig, emitCluster, emitMarks, KEYS, keyInfo, PRESETS, ENTRIES, hash32, pickVariant, buildLigs, chosenFor}; }
+</script>
+<script src="na28-john.js"></script>
+<script>
+/*UI*/
+(function(){
+if (typeof document === 'undefined') return;
+const $ = id => document.getElementById(id);
+const SAMPLE = 'Οὐκ ἔρχεται ἡ βασιλεία τοῦ θεοῦ μετὰ παρατηρήσεως, οὐδὲ ἐροῦσιν· ἰδοὺ ὧδε· ἤ, ἐκεῖ· ἰδοὺ γὰρ ἡ βασιλεία τοῦ θεοῦ ἐντὸς ὑμῶν ἐστιν.\n\nΕν ἀρχῇ ἦν ὁ λόγος, καὶ ὁ λόγος ἦν πρὸς τὸν θεόν, καὶ θεὸς ἦν ὁ λόγος.';
+
+/* na28-john.js, loaded above, carries the whole NA28 Greek text of John. */
+const NA28 = (window.NA28_JOHN && typeof window.NA28_JOHN.text === 'string') ? window.NA28_JOHN.text : '';
+const DEF = {v:3, mode:'unicode', preset:'full', cats:{word:true,affix:true,letters:true,variants:false}, circ:'C', otherCirc:false, prefSet:'A', rand:false, seed:1, sub:'pre', comp:'circ', compSet:'a', narrowI:false, on:{}, off:{}, pick:{}, occ:{}, size:44, hl:true, fam:'RGreekl2', text:NA28 || SAMPLE};
+let S = JSON.parse(JSON.stringify(DEF));
+try { const raw = localStorage.getItem('rgreekl-mapper-v1'); if (raw) { const saved = JSON.parse(raw); S = Object.assign(JSON.parse(JSON.stringify(DEF)), saved); if (S.fam === 'RGreekL') S.fam = 'RGreekl2'; if (saved.v !== 2 && saved.v !== 3) { S.cats = Object.assign({}, S.cats, {letters: true}); if (S.preset === 'moderate') S.preset = 'full'; } if (saved.v !== 3) { S.v = 3; S.text = DEF.text; } } } catch(e){}
+function save(){ try { localStorage.setItem('rgreekl-mapper-v1', JSON.stringify(S)); } catch(e){} }
+
+let fontLoaded = false, fontName = '', result = null, reading = '', curClusters = [];
+let fontBundled = null; /* null while the @font-face fetch is still in flight */
+
+/* ---- font loading ---- */
+function installedFont(fam){
+  try {
+    const c = document.createElement('canvas').getContext('2d');
+    const probe = 'abcdefghijklmnopqrstuvwxyz\u00BA\u00DA\u0100\u0180';
+    const w = f => { c.font = '40px ' + f; return c.measureText(probe).width; };
+    const n = fam.replace(/["\\]/g, '');
+    return w('"' + n + '",monospace') !== w('monospace') || w('"' + n + '",serif') !== w('serif');
+  } catch(e){ return false; }
+}
+/* The @font-face above pulls in rgreek.ttf on its own; this only reports whether it arrived,
+   so a blocked or missing file says so instead of silently showing plain keys. */
+async function loadBundled(){
+  try {
+    const faces = await document.fonts.load('40px RGreekLBundled', '\u00a1\u0100\u0180');
+    fontBundled = faces.length > 0 && faces.every(f => f.status === 'loaded');
+  } catch(e){ fontBundled = false; }
+  setStatus();
+}
+let fontInstalled = false;
+function setStatus(){
+  const st = $('fontStatus');
+  fontInstalled = !fontLoaded && !fontBundled && installedFont(S.fam);
+  if (fontLoaded) { st.className = 'status ok'; st.innerHTML = 'Font loaded: <b></b>'; st.querySelector('b').textContent = fontName; }
+  else if (fontBundled) { st.className = 'status ok'; st.innerHTML = 'Using <b></b> from this folder.'; st.querySelector('b').textContent = 'rgreek.ttf'; }
+  else if (fontInstalled) { st.className = 'status ok'; st.innerHTML = 'Using installed font: <b></b>'; st.querySelector('b').textContent = S.fam; }
+  else if (fontBundled === null) { st.className = 'status'; st.textContent = 'Checking rgreek.ttf\u2026'; }
+  else { st.className = 'status'; st.textContent = 'rgreek.ttf could not be loaded from this folder, and no installed font named ' + S.fam + ' was found.'; }
+  $('fontForget').hidden = !fontLoaded;
+  $('fontWarn').hidden = !!(fontLoaded || fontBundled || fontInstalled || fontBundled === null);
+}
+async function useFontBuffer(buf, name, persist){
+  try {
+    const face = new FontFace('RGreekLUser', buf);
+    await face.load();
+    for (const f of document.fonts) if (f.family === 'RGreekLUser') document.fonts.delete(f);
+    document.fonts.add(face);
+    fontLoaded = true; fontName = name; setStatus();
+    if (persist) idbPut(buf, name);
+    render();
+  } catch(e){
+    fontLoaded = false; setStatus();
+    $('fontStatus').textContent = 'That file could not be read as a font. Try the .ttf or .otf file.';
+  }
+}
+function idb(){ return new Promise((res, rej) => { try { const r = indexedDB.open('rgreekl-mapper', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch(e){ rej(e); } }); }
+async function idbPut(buf, name){ try { const db = await idb(); db.transaction('f','readwrite').objectStore('f').put({buf, name}, 'font'); } catch(e){} }
+async function idbGet(){ try { const db = await idb(); return await new Promise(res => { const q = db.transaction('f').objectStore('f').get('font'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); } catch(e){ return null; } }
+async function idbDel(){ try { const db = await idb(); db.transaction('f','readwrite').objectStore('f').delete('font'); } catch(e){} }
+async function readFile(file){ if (!file) return; const buf = await file.arrayBuffer(); useFontBuffer(buf, file.name, true); }
+
+$('fontPick').onclick = () => $('fontFile').click();
+$('fontFile').onchange = e => readFile(e.target.files[0]);
+$('fontForget').onclick = () => { for (const f of document.fonts) if (f.family === 'RGreekLUser') document.fonts.delete(f); fontLoaded = false; fontName = ''; idbDel(); setStatus(); render(); };
+const drop = $('drop');
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => readFile(e.dataTransfer.files[0]));
+
+/* ---- controls ---- */
+function syncControls(){
+  document.querySelectorAll('input[name=mode]').forEach(r => r.checked = r.value === S.mode);
+  document.querySelectorAll('input[name=preset]').forEach(r => r.checked = r.value === S.preset);
+  document.querySelectorAll('input[data-cat]').forEach(c => c.checked = !!S.cats[c.dataset.cat]);
+  $('circ').value = S.circ; $('otherCirc').checked = S.otherCirc; $('prefSet').value = S.prefSet;
+  $('randVar').checked = S.rand;
+  $('subMode').value = S.sub; $('comp').value = S.comp; $('compSet').value = S.compSet; $('narrowI').checked = S.narrowI;
+  $('size').value = S.size; $('hl').checked = S.hl; $('famName').value = S.fam;
+  $('inText').value = S.text;
+  $('inText').placeholder = S.mode === 'beta' ? 'Type Beta code, e.g. Ou)k e)/rxetai h( basilei/a tou= qeou=' : 'Paste Greek text';
+}
+document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { S.mode = r.value; $('inText').placeholder = S.mode === 'beta' ? 'Type Beta code, e.g. Ou)k e)/rxetai h( basilei/a tou= qeou=' : 'Paste Greek text'; update(); });
+document.querySelectorAll('input[name=preset]').forEach(r => r.onchange = () => { S.preset = r.value; S.cats = Object.assign({}, PRESETS_[r.value]); syncControls(); update(); });
+document.querySelectorAll('input[data-cat]').forEach(c => c.onchange = () => { S.cats[c.dataset.cat] = c.checked; S.preset = ''; document.querySelectorAll('input[name=preset]').forEach(r => r.checked = false); update(); });
+const PRESETS_ = {sparing:{word:true,affix:false,letters:false,variants:false}, moderate:{word:true,affix:true,letters:false,variants:false}, full:{word:true,affix:true,letters:true,variants:false}};
+$('circ').onchange = e => { S.circ = e.target.value; update(); };
+$('otherCirc').onchange = e => { S.otherCirc = e.target.checked; update(); };
+$('prefSet').onchange = e => { S.prefSet = e.target.value; update(); };
+$('randVar').onchange = e => { S.rand = e.target.checked; update(); };
+$('shuffle').onclick = () => { S.rand = true; S.seed = (S.seed | 0) + 1; $('randVar').checked = true; update(); };
+$('subMode').onchange = e => { S.sub = e.target.value; update(); };
+$('comp').onchange = e => { S.comp = e.target.value; update(); };
+$('compSet').onchange = e => { S.compSet = e.target.value; update(); };
+$('narrowI').onchange = e => { S.narrowI = e.target.checked; update(); };
+$('size').oninput = e => { S.size = +e.target.value; $('preview').style.setProperty('--sz', S.size + 'px'); save(); };
+$('hl').onchange = e => { S.hl = e.target.checked; $('preview').classList.toggle('nohl', !S.hl); save(); };
+$('famName').oninput = e => { S.fam = e.target.value.trim() || 'RGreekl2'; setStatus(); applyFam(); update(); };
+$('inText').oninput = e => { S.text = e.target.value; update(); };
+$('btnExample').onclick = () => { S.mode = 'unicode'; S.text = SAMPLE; syncControls(); update(); };
+$('btnNA28').hidden = !NA28;
+$('btnNA28').title = NA28 ? (window.NA28_JOHN.label + ' \u2014 ' + window.NA28_JOHN.verses + ' verses') : '';
+$('btnNA28').onclick = () => { S.mode = 'unicode'; S.text = NA28; syncControls(); update(); };
+$('btnClear').onclick = () => { S.text = ''; $('inText').value = ''; update(); $('inText').focus(); };
+$('resetOv').onclick = () => { S.on = {}; S.off = {}; S.pick = {}; S.occ = {}; update(); };
+
+function applyFam(){
+  const stack = `"RGreekLUser","RGreekLBundled","${S.fam.replace(/"/g,'')}",serif`;
+  document.querySelectorAll('.preview,.chip .g,.vbtn .g').forEach(el => el.style.fontFamily = stack);
+}
+
+/* ---- render ---- */
+function esc(s){ return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function toEntities(s){ let o = ''; for (const ch of s){ const c = ch.codePointAt(0); o += (c > 126 || ch === '&' || ch === '<' || ch === '>' || ch === '"') ? '&#' + c + ';' : (ch === '\n' ? '<br>\n' : ch); } return o; }
+
+function update(){
+  save();
+  const src = S.text;
+  let clusters, dropped = 0;
+  if (S.mode === 'beta') clusters = parseBeta(src);
+  else { const r = parseUnicode(src, S.circ); clusters = r.clusters; dropped = r.dropped; }
+  for (const k of Object.keys(S.occ || {})) if (!S.occ[k] || +k >= clusters.length || S.occ[k].sig !== sigAt(clusters, +k)) delete S.occ[k];
+  curClusters = clusters;
+  reading = betaToUnicode(clusters);
+  result = encode(clusters, S);
+  render(dropped, src);
+}
+
+function render(dropped, src){
+  if (!result) return update();
+  src = src === undefined ? S.text : src;
+  const pv = $('preview'); pv.textContent = '';
+  pv.style.setProperty('--sz', S.size + 'px'); pv.classList.toggle('nohl', !S.hl);
+  const frag = document.createDocumentFragment();
+  result.tokens.forEach((t, ti) => {
+    if (t.idx === undefined) { frag.appendChild(document.createTextNode(t.s)); return; }
+    const sp = document.createElement('span');
+    sp.className = 'tok' + (t.lig ? ' lig' : '') + (t.forced ? ' ov' : '');
+    sp.dataset.ti = ti; sp.textContent = t.s;
+    if (t.lig) { sp.title = t.lig.key + '  U+' + (t.code !== undefined ? t.code : t.lig.code).toString(16).toUpperCase().padStart(4,'0'); sp.tabIndex = 0; sp.setAttribute('role','button'); }
+    frag.appendChild(sp);
+  });
+  pv.appendChild(frag);
+  $('reading').textContent = reading;
+  $('outText').value = result.text;
+  const lines = src ? src.split('\n').filter(l => l.trim()).length : 0;
+  $('inNote').textContent = src ? src.length.toLocaleString('en-US') + ' characters'
+    + (lines > 1 ? ' on ' + lines.toLocaleString('en-US') + ' lines' : '') : '';
+
+  const used = $('used'); used.textContent = '';
+  const arr = [...result.used.values()].sort((a,b) => b.n - a.n);
+  $('usedLabel').textContent = arr.length ? 'Ligatures used. Select one to switch it off.' : 'Ligatures used';
+  if (!arr.length) { const p = document.createElement('span'); p.className = 'note'; p.textContent = 'None in this text with the current settings.'; used.appendChild(p); }
+  for (const u of arr){
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
+    b.innerHTML = '<span class="g"></span><span class="k"></span><span class="n"></span>';
+    const codes = u.codes ? [...u.codes].sort((x,y) => x - y) : [u.lig.code];
+    b.children[0].textContent = String.fromCharCode(codes[0]);
+    b.children[1].textContent = u.lig.key;
+    b.children[2].textContent = '\u00d7' + u.n;
+    b.title = codes.map(c => 'U+' + c.toString(16).toUpperCase().padStart(4,'0')).join(' / ')
+      + (codes.length > 1 ? ' \u00b7 varying' : '') + ' \u2013 switch off';
+    b.onclick = () => { delete S.on[u.lig.key]; S.off[u.lig.key] = true; update(); };
+    used.appendChild(b);
+  }
+
+  const warns = [];
+  if (S.mode === 'unicode'){
+    const odd = new Set(); for (const ch of src) if (/[A-Za-z!"#$%&()*+\/<=>@\[\\\]^_`{|}~]/.test(ch)) odd.add(ch);
+    if (odd.size) warns.push('These characters are keys in this font, so they will draw as Greek letters or marks: ' + [...odd].join(' '));
+  }
+  if (dropped) warns.push(dropped + ' macron or breve mark' + (dropped > 1 ? 's were' : ' was') + ' left out; the chart lists no key for them.');
+  if (result.text.includes('\u00AD')) warns.push('The text contains U+00AD (soft hyphen), which many apps hide. Choose another glyph for that key in the catalogue.');
+  const wb = $('warnBox'); wb.hidden = !warns.length; wb.textContent = warns.join(' ');
+  const varying = [...result.used.values()].filter(u => u.codes && u.codes.size > 1).length;
+  const couldVary = [...result.used.keys()].filter(k => {
+    const l = KEYS.get(k); return l && l.list.filter(e => e.code !== 173).length > 1 && !S.pick[k];
+  }).length;
+  $('randNote').textContent = S.rand
+    ? varying + ' of ' + couldVary + ' key' + (couldVary === 1 ? '' : 's') + ' drawn more than one way here'
+    : couldVary + ' key' + (couldVary === 1 ? '' : 's') + ' in this text could vary';
+  $('ovNote').textContent = (Object.keys(S.on).length + Object.keys(S.off).length + Object.keys(S.pick).length + Object.keys(S.occ).length) ? 'Some ligatures have your own on/off or glyph choice.' : '';
+  applyFam();
+  if ($('catalogue').open) renderCatalogue();
+  else $('catCount').textContent = '(' + KEYS.size + ' keys, ' + ENTRIES.length + ' glyphs)';
+}
+
+/* ---- copy ---- */
+async function copy(text, label){
+  const msg = $('copyMsg');
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch(e){}
+  if (!ok) { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch(e){} ta.remove(); }
+  msg.textContent = ok ? label + ' copied.' : 'Copy was blocked. Select the text above and copy it by hand.';
+  setTimeout(() => { if (msg.textContent) msg.textContent = ''; }, 3500);
+}
+$('copyText').onclick = () => copy(result.text, 'Text');
+$('copyHtml').onclick = () => copy('<span style="font-family:\'' + S.fam.replace(/['"<>&]/g,'') + '\'">' + toEntities(result.text) + '</span>', 'HTML');
+
+/* ---- catalogue ---- */
+const CATNAME = {word:'Whole word', affix:'Begin / end', letters:'Letter group', variants:'Variant'};
+function hex(c){ return 'U+' + c.toString(16).toUpperCase().padStart(4,'0'); }
+function renderCatalogue(){
+  const q = $('catQ').value.trim().toLowerCase(), cat = $('catCat').value, onlyUsed = $('catUsed').checked;
+  const body = $('catBody'); body.textContent = '';
+  const rows = [];
+  for (const [key, v] of KEYS){
+    const info = v.info;
+    if (cat && info.cat !== cat) continue;
+    if (q && !key.toLowerCase().includes(q)) continue;
+    const cnt = result && result.used.get(key) ? result.used.get(key).n : 0;
+    if (onlyUsed && !cnt) continue;
+    rows.push({key, v, info, cnt});
+  }
+  rows.sort((a,b) => (CATS.indexOf(a.info.cat) - CATS.indexOf(b.info.cat)) || a.key.localeCompare(b.key));
+  const shown = rows.slice(0, 400);
+  const frag = document.createDocumentFragment();
+  for (const r of shown){
+    const tr = document.createElement('tr');
+    const enabled = keyEnabled(r.key, S);
+    if (!enabled) tr.className = 'off';
+    const td0 = document.createElement('td');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = enabled; cb.setAttribute('aria-label', 'Use ' + r.key);
+    cb.onchange = () => { if (cb.checked) { delete S.off[r.key]; if (!S.cats[r.info.cat]) S.on[r.key] = true; } else { delete S.on[r.key]; S.off[r.key] = true; } update(); };
+    td0.appendChild(cb);
+    const td1 = document.createElement('td'); td1.className = 'key'; td1.textContent = r.key;
+    const td2 = document.createElement('td'); td2.className = 'gr';
+    td2.textContent = (r.key.startsWith('...') ? '\u2026' : '') + betaToUnicode(r.info.clusters) + (r.key.endsWith('...') ? '\u2026' : '');
+    const td3 = document.createElement('td'); td3.className = 'cat'; td3.textContent = CATNAME[r.info.cat];
+    const td4 = document.createElement('td'); const vs = document.createElement('div'); vs.className = 'vars';
+    const cur = chosenFor(r.key, S);
+    for (const e of r.v.list){
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'vbtn' + (e.code === 173 ? ' risky' : '');
+      b.setAttribute('aria-pressed', e.code === cur.code ? 'true' : 'false');
+      b.title = hex(e.code) + ' \u00b7 ' + (e.set === 'S' ? 'Latin Supplement' : e.set === 'A' ? 'Extended-A' : 'Extended-B') + (e.code === 173 ? ' \u00b7 soft hyphen' : '');
+      b.innerHTML = '<span class="g"></span><small></small>';
+      b.children[0].textContent = String.fromCharCode(e.code);
+      b.children[1].textContent = String(e.code);
+      b.onclick = () => { S.pick[r.key] = e.code; update(); };
+      vs.appendChild(b);
+    }
+    td4.appendChild(vs);
+    const td5 = document.createElement('td'); td5.className = 'cnt'; td5.textContent = r.cnt || '';
+    tr.append(td0, td1, td2, td3, td4, td5); frag.appendChild(tr);
+  }
+  body.appendChild(frag);
+  $('catCount').textContent = '(' + shown.length + ' of ' + KEYS.size + ' keys shown)';
+  applyFam();
+}
+$('catalogue').addEventListener('toggle', () => { if ($('catalogue').open) renderCatalogue(); });
+['catQ','catCat','catUsed'].forEach(id => $(id).addEventListener('input', renderCatalogue));
+
+
+/* ---- variant menu ---- */
+let pop = null, popFor = null;
+function closePop(){ if (pop) { pop.remove(); pop = null; popFor = null; } }
+function glyphBtn(text, small, pressed, risky, title, onclick){
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'vbtn' + (risky ? ' risky' : '');
+  b.setAttribute('aria-pressed', pressed ? 'true' : 'false'); if (title) b.title = title;
+  b.innerHTML = '<span class="g"></span><small></small>';
+  b.children[0].textContent = text; b.children[1].textContent = small;
+  b.onclick = onclick; return b;
+}
+function openPop(el, tok){
+  closePop();
+  const i = tok.idx, cl = curClusters;
+  if (!cl[i]) return;
+  const loose = Object.assign({}, S, {otherCirc: true});
+  const cands = [];
+  for (const [key, v] of KEYS){
+    const info = v.info;
+    if (info.clusters[0].b !== cl[i].b) continue;
+    const r = tryLig({clusters: info.clusters, start: info.start, end: info.end}, cl, i, loose);
+    if (r) cands.push({key, info, r, list: v.list});
+  }
+  cands.sort((a, b) => (b.info.clusters.length - a.info.clusters.length) || a.key.localeCompare(b.key));
+  const box = document.createElement('div'); box.className = 'pop'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Choose a variant');
+  const h = document.createElement('h3');
+  const left = document.createElement('span'); left.className = 'gr'; left.textContent = betaToUnicode(cl.slice(i, i + tok.n)); left.setAttribute('lang', 'grc');
+  const right = document.createElement('span'); right.className = 'note'; right.textContent = tok.lig ? tok.lig.key : 'plain letters';
+  h.append(left, right); box.appendChild(h);
+
+  const allWrap = document.createElement('label'); const all = document.createElement('input'); all.type = 'checkbox';
+  allWrap.append(all, document.createTextNode('Apply to every occurrence of this key'));
+  const sig = sigAt(cl, i);
+  const done = () => { closePop(); update(); };
+
+  const g0 = document.createElement('div'); g0.className = 'grp';
+  const l0 = document.createElement('span'); l0.textContent = 'Original keys (no ligature)'; g0.appendChild(l0);
+  let plain = ''; for (let k = 0; k < tok.n; k++) plain += isL(cl[i+k]) ? emitCluster(cl[i+k], S) : cl[i+k].b;
+  const row0 = document.createElement('div'); row0.className = 'vars';
+  row0.appendChild(glyphBtn(plain, 'plain', !tok.lig, false, 'Plain letters', () => {
+    if (all.checked && tok.lig) { S.off[tok.lig.key] = true; delete S.on[tok.lig.key]; delete S.occ[i]; }
+    else S.occ[i] = {sig, plain: tok.n};
+    done();
+  }));
+  g0.appendChild(row0); box.appendChild(g0);
+
+  if (!cands.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'The chart has no ligature that starts here.'; box.appendChild(p); }
+  for (const c of cands){
+    const g = document.createElement('div'); g.className = 'grp';
+    const l = document.createElement('span'); l.innerHTML = '<code></code> <i></i>';
+    l.children[0].textContent = c.key + ' \u2192 ' + betaToUnicode(c.info.clusters);
+    l.children[1].textContent = ' ' + CATNAME[c.info.cat].toLowerCase() + (keyEnabled(c.key, S) ? '' : ', switched off');
+    g.appendChild(l);
+    const row = document.createElement('div'); row.className = 'vars';
+    const lastB = cl[i + c.r.n - 1].b;
+    const extra = new Set(); for (const x of cl[i + c.r.n - 1].m) extra.add(x);
+    for (const m of c.info.clusters[c.info.clusters.length - 1].m) { extra.delete(m); if (m === 'C') extra.delete('T'); if (m === 'T') extra.delete('C'); }
+    const tail = emitMarks(extra, lastB, S);
+    for (const e of c.list){
+      const pressed = tok.lig && tok.lig.key === c.key && (tok.code !== undefined ? tok.code : tok.lig.code) === e.code;
+      row.appendChild(glyphBtn(String.fromCharCode(e.code) + tail, String(e.code), pressed, e.code === 173,
+        hex(e.code) + ' \u00b7 ' + (e.set === 'S' ? 'Latin Supplement' : e.set === 'A' ? 'Extended-A' : 'Extended-B') + (e.code === 173 ? ' \u00b7 soft hyphen' : ''),
+        () => {
+          if (all.checked) { S.on[c.key] = true; delete S.off[c.key]; S.pick[c.key] = e.code; delete S.occ[i]; }
+          else S.occ[i] = {sig, key: c.key, code: e.code};
+          done();
+        }));
+    }
+    g.appendChild(row); box.appendChild(g);
+  }
+  const foot = document.createElement('div'); foot.className = 'foot2'; foot.appendChild(allWrap);
+  if (S.occ[i]) { const rs = document.createElement('button'); rs.type = 'button'; rs.className = 'small'; rs.textContent = 'Back to automatic'; rs.onclick = () => { delete S.occ[i]; done(); }; foot.appendChild(rs); }
+  const cx = document.createElement('button'); cx.type = 'button'; cx.className = 'small'; cx.textContent = 'Close'; cx.onclick = closePop; foot.appendChild(cx);
+  box.appendChild(foot);
+  document.body.appendChild(box); pop = box; popFor = i;
+  applyFam();
+  const r = el.getBoundingClientRect();
+  const bw = box.offsetWidth, bh = box.offsetHeight;
+  let x = Math.min(Math.max(8, r.left), window.innerWidth - bw - 8);
+  let y = r.bottom + 6;
+  if (y + bh > window.innerHeight - 8 && r.top - bh - 6 > 8) y = r.top - bh - 6;
+  box.style.left = (x + window.scrollX) + 'px'; box.style.top = (y + window.scrollY) + 'px';
+  const first = box.querySelector('button'); if (first) first.focus({preventScroll:true});
+}
+$('preview').addEventListener('click', e => {
+  const el = e.target.closest('.tok'); if (!el) return;
+  const tok = result.tokens[+el.dataset.ti]; if (!tok) return;
+  if (pop && popFor === tok.idx) { closePop(); return; }
+  openPop(el, tok);
+});
+$('preview').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const el = e.target.closest && e.target.closest('.tok'); if (!el) return;
+  e.preventDefault(); openPop(el, result.tokens[+el.dataset.ti]);
+});
+document.addEventListener('mousedown', e => { if (pop && !pop.contains(e.target) && !e.target.closest('.tok')) closePop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
+window.addEventListener('resize', closePop);
+
+/* ---- start ---- */
+syncControls(); setStatus(); update();
+loadBundled();
+idbGet().then(r => { if (r && r.buf) useFontBuffer(r.buf, r.name, false); });
+})();
+</script>
+</body>
+</html>
