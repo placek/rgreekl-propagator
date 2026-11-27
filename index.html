@@ -176,8 +176,7 @@ tr.off td{opacity:.55}
         <label><input type="radio" name="mode" value="unicode"><span>Greek (Unicode)</span></label>
         <label><input type="radio" name="mode" value="beta"><span>Beta code</span></label>
       </div>
-      <button type="button" class="small" id="btnNA28" hidden>Whole of John</button>
-      <button type="button" class="small" id="btnExample">Short example</button>
+      <button type="button" class="small" id="btnExample">Example</button>
       <button type="button" class="small" id="btnClear">Clear</button>
     </div>
     <label for="inText" class="sr">Greek text</label>
@@ -570,19 +569,34 @@ function encode(clusters, S){
 
 if (typeof module !== 'undefined') { module.exports = {parseBeta, parseUnicode, betaToUnicode, encode, sigAt, tryLig, emitCluster, emitMarks, KEYS, keyInfo, PRESETS, ENTRIES, hash32, pickVariant, buildLigs, chosenFor}; }
 </script>
-<script src="na28-john.js"></script>
 <script>
 /*UI*/
 (function(){
 if (typeof document === 'undefined') return;
 const $ = id => document.getElementById(id);
-const SAMPLE = 'Οὐκ ἔρχεται ἡ βασιλεία τοῦ θεοῦ μετὰ παρατηρήσεως, οὐδὲ ἐροῦσιν· ἰδοὺ ὧδε· ἤ, ἐκεῖ· ἰδοὺ γὰρ ἡ βασιλεία τοῦ θεοῦ ἐντὸς ὑμῶν ἐστιν.\n\nΕν ἀρχῇ ἦν ὁ λόγος, καὶ ὁ λόγος ἦν πρὸς τὸν θεόν, καὶ θεὸς ἦν ὁ λόγος.';
+/* John 1:1-18, the prologue: one verse per line. */
+const SAMPLE = `Ἐν ἀρχῇ ἦν ὁ λόγος, καὶ ὁ λόγος ἦν πρὸς τὸν θεόν, καὶ θεὸς ἦν ὁ λόγος·
+οὗτος ἦν ἐν ἀρχῇ πρὸς τὸν θεόν·
+πάντα διʼ αὐτοῦ ἐγένετο, καὶ χωρὶς αὐτοῦ ἐγένετο οὐδὲ ἕν· ὃ γέγονεν
+ἐν αὐτῷ ζωὴ ἦν, καὶ ἡ ζωὴ ἦν τὸ φῶς τῶν ἀνθρώπων·
+καὶ τὸ φῶς ἐν τῇ σκοτίᾳ φαίνει, καὶ ἡ σκοτία αὐτὸ οὐ κατέλαβεν·
+Ἐγένετο ἄνθρωπος, ἀπεσταλμένος παρὰ θεοῦ, ὄνομα αὐτῷ Ἰωάννης·
+οὗτος ἦλθεν εἰς μαρτυρίαν ἵνα μαρτυρήσῃ περὶ τοῦ φωτός, ἵνα πάντες πιστεύσωσιν διʼ αὐτοῦ·
+οὐκ ἦν ἐκεῖνος τὸ φῶς, ἀλλʼ ἵνα μαρτυρήσῃ περὶ τοῦ φωτός·
+Ην τὸ φῶς τὸ ἀληθινόν, ὃ φωτίζει πάντα ἄνθρωπον, ἐρχόμενον εἰς τὸν κόσμον·
+ἐν τῷ κόσμῳ ἦν, καὶ ὁ κόσμος διʼ αὐτοῦ ἐγένετο, καὶ ὁ κόσμος αὐτὸν οὐκ ἔγνω·
+εἰς τὰ ἴδια ἦλθεν, καὶ οἱ ἴδιοι αὐτὸν οὐ παρέλαβον·
+ὅσοι δὲ ἔλαβον αὐτόν, ἔδωκεν αὐτοῖς ἐξουσίαν τέκνα θεοῦ γενέσθαι, τοῖς πιστεύουσιν εἰς τὸ ὄνομα αὐτοῦ,
+οἳ οὐκ ἐξ αἱμάτων οὐδὲ ἐκ θελήματος σαρκὸς οὐδὲ ἐκ θελήματος ἀνδρὸς ἀλλʼ ἐκ θεοῦ ἐγεννήθησαν·
+Καὶ ὁ λόγος σὰρξ ἐγένετο καὶ ἐσκήνωσεν ἐν ἡμῖν, καὶ ἐθεασάμεθα τὴν δόξαν αὐτοῦ, δόξαν ὡς μονογενοῦς παρὰ πατρός, πλήρης χάριτος καὶ ἀληθείας·
+Ἰωάννης μαρτυρεῖ περὶ αὐτοῦ καὶ κέκραγεν λέγων· οὗτος ἦν ὃν εἶπον· ὁ ὀπίσω μου ἐρχόμενος ἔμπροσθέν μου γέγονεν, ὅτι πρῶτός μου ἦν·
+ὅτι ἐκ τοῦ πληρώματος αὐτοῦ ἡμεῖς πάντες ἐλάβομεν καὶ χάριν ἀντὶ χάριτος·
+ὅτι ὁ νόμος διὰ Μωϋσέως ἐδόθη, ἡ χάρις καὶ ἡ ἀλήθεια διὰ Ἰησοῦ Χριστοῦ ἐγένετο·
+Θεὸν οὐδεὶς ἑώρακεν πώποτε· μονογενὴς θεὸς ὁ ὢν εἰς τὸν κόλπον τοῦ πατρὸς ἐκεῖνος ἐξηγήσατο·`;
 
-/* na28-john.js, loaded above, carries the whole NA28 Greek text of John. */
-const NA28 = (window.NA28_JOHN && typeof window.NA28_JOHN.text === 'string') ? window.NA28_JOHN.text : '';
-const DEF = {v:3, mode:'unicode', preset:'full', cats:{word:true,affix:true,letters:true,variants:false}, circ:'C', otherCirc:false, prefSet:'A', rand:false, seed:1, sub:'pre', comp:'circ', compSet:'a', narrowI:false, on:{}, off:{}, pick:{}, occ:{}, size:44, hl:true, fam:'RGreekl2', text:NA28 || SAMPLE};
+const DEF = {v:4, mode:'unicode', preset:'full', cats:{word:true,affix:true,letters:true,variants:false}, circ:'C', otherCirc:false, prefSet:'A', rand:false, seed:1, sub:'pre', comp:'circ', compSet:'a', narrowI:false, on:{}, off:{}, pick:{}, occ:{}, size:44, hl:true, fam:'RGreekl2', text:SAMPLE};
 let S = JSON.parse(JSON.stringify(DEF));
-try { const raw = localStorage.getItem('rgreekl-mapper-v1'); if (raw) { const saved = JSON.parse(raw); S = Object.assign(JSON.parse(JSON.stringify(DEF)), saved); if (S.fam === 'RGreekL') S.fam = 'RGreekl2'; if (saved.v !== 2 && saved.v !== 3) { S.cats = Object.assign({}, S.cats, {letters: true}); if (S.preset === 'moderate') S.preset = 'full'; } if (saved.v !== 3) { S.v = 3; S.text = DEF.text; } } } catch(e){}
+try { const raw = localStorage.getItem('rgreekl-mapper-v1'); if (raw) { const saved = JSON.parse(raw); S = Object.assign(JSON.parse(JSON.stringify(DEF)), saved); if (S.fam === 'RGreekL') S.fam = 'RGreekl2'; if (!(saved.v >= 2)) { S.cats = Object.assign({}, S.cats, {letters: true}); if (S.preset === 'moderate') S.preset = 'full'; } if (saved.v !== 4) { S.v = 4; S.text = DEF.text; } } } catch(e){}
 function save(){ try { localStorage.setItem('rgreekl-mapper-v1', JSON.stringify(S)); } catch(e){} }
 
 let fontLoaded = false, fontName = '', result = null, reading = '', curClusters = [];
@@ -677,9 +691,6 @@ $('hl').onchange = e => { S.hl = e.target.checked; $('preview').classList.toggle
 $('famName').oninput = e => { S.fam = e.target.value.trim() || 'RGreekl2'; setStatus(); applyFam(); update(); };
 $('inText').oninput = e => { S.text = e.target.value; update(); };
 $('btnExample').onclick = () => { S.mode = 'unicode'; S.text = SAMPLE; syncControls(); update(); };
-$('btnNA28').hidden = !NA28;
-$('btnNA28').title = NA28 ? (window.NA28_JOHN.label + ' \u2014 ' + window.NA28_JOHN.verses + ' verses') : '';
-$('btnNA28').onclick = () => { S.mode = 'unicode'; S.text = NA28; syncControls(); update(); };
 $('btnClear').onclick = () => { S.text = ''; $('inText').value = ''; update(); $('inText').focus(); };
 $('resetOv').onclick = () => { S.on = {}; S.off = {}; S.pick = {}; S.occ = {}; update(); };
 

@@ -126,30 +126,18 @@ combinations on three inputs, comparing both the encoded text and the reading:
 byte-identical every time. `hash32` is reproduced bit for bit, so `--vary --seed N`
 gives exactly the glyphs the page shows at that seed.
 
-The whole of John — 89,434 characters — takes about 0.2 s.
+It is fast enough not to think about: 90,000 characters take about 0.2 s.
 
-## The NA28 text of John
+## The example text
 
-`na28-john.js` holds the Greek text of the Gospel of John in full: 21 chapters,
-878 verses, 15,635 words, 89,434 characters, one verse per line with a blank line
-between chapters. The page opens with it in the input; the **Whole of John** button
-puts it back.
+The page opens with **John 1:1-18**, the prologue, hardcoded in `index.html`:
+18 verses, 252 words, one verse per line. The **Example** button puts it back.
 
-It was extracted from a local SQLite database of the NA28 text with
-
-```sql
-select chapter, verse, position, text from words
-where book = 500 order by chapter, verse, position
-```
-
-and cleaned of everything that is not Greek, because the font would draw it as
-letters or marks: the apparatus sigla (`U+2E00`–`U+2E0C` substitution,
-interpolation, transposition and omission markers, `°`, `¹²³`, `U+02F8`, a stray
-`U+1FCF`) and the two editorial parentheses in 9:7, since this font maps `(` and
-`)` to the breathing keys. The comma, the semicolon and the high dot `·` are kept.
-
-Chapter 5 has 46 verses, not 47: NA28 omits 5:4. The source has no full stops at
-all — 1,362 high dots, 749 commas, 171 semicolons, no `.`.
+It is the NA28 text with everything that is not Greek taken out, because the font
+would draw it as letters or marks: the apparatus sigla (`U+2E00`–`U+2E0C`
+substitution, interpolation, transposition and omission markers, `°`, `¹²³`) and
+editorial parentheses, since this font maps `(` and `)` to the breathing keys.
+The comma, the semicolon and the high dot `·` are kept.
 
 ## Files
 
@@ -157,7 +145,6 @@ all — 1,362 high dots, 749 commas, 171 semicolons, no `.`.
 |---|---|
 | `index.html` | the page — engine and UI, no dependencies |
 | `rgreek.ttf` | the font, loaded by the page from this folder |
-| `na28-john.js` | the NA28 Greek text of John |
 | `rgreekl.py` | the engine as a stdin/stdout filter |
 
 ## Credits
